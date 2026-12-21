@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { canonicalizeCandidatesWorker } from "..";
+import { canonicalizeCandidatesWorker, collapseCandidatesWorker } from "..";
 
 const path = require.resolve("../../../../tests/stubs/css/normal.css");
 
@@ -40,4 +40,28 @@ test(`Preserves the input order when the batch repeats classnames`, () => {
     "flex",
     "wrap-break-word",
   ]);
+});
+
+test(`Options are forwarded and cached separately`, () => {
+  expect(canonicalize(["gap-[6px]"])).toEqual(["gap-[6px]"]);
+  expect(
+    canonicalizeCandidatesWorker(path, "", ["gap-[6px]"], { rem: 16 }),
+  ).toEqual(["gap-1.5"]);
+  expect(canonicalize(["gap-[6px]"])).toEqual(["gap-[6px]"]);
+});
+
+test(`Collapses a list of classnames`, () => {
+  expect(collapseCandidatesWorker(path, "", ["flex", "w-4", "h-4"])).toEqual([
+    "flex",
+    "size-4",
+  ]);
+  expect(collapseCandidatesWorker(path, "", ["pl-4", "pr-4"])).toEqual([
+    "pl-4",
+    "pr-4",
+  ]);
+  expect(
+    collapseCandidatesWorker(path, "", ["pl-4", "pr-4"], {
+      logicalToPhysical: true,
+    }),
+  ).toEqual(["px-4"]);
 });

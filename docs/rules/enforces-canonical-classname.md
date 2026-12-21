@@ -65,6 +65,44 @@ The canonicalization comes from the Tailwind CSS compiler and needs **Tailwind C
 
 <!-- begin auto-generated rule options list -->
 
+| Name                | Description                                                                                                         | Type    |
+| :------------------ | :------------------------------------------------------------------------------------------------------------------ | :------ |
+| `collapse`          | Collapse several classnames into a shorthand (e.g. `w-4 h-4` → `size-4`).                                           | Boolean |
+| `logicalToPhysical` | Treat logical and physical utilities as equivalent when collapsing (e.g. `pl-4 pr-4` → `px-4`).                     | Boolean |
+| `rem`               | Root font size in pixels, lets `px` arbitrary values resolve to the theme (e.g. `gap-[6px]` → `gap-1.5` with `16`). | Number  |
+
 <!-- end auto-generated rule options list -->
 
-There are no specific options for this rule, yet it uses the general [settings](../../README.md#settings).
+All options are passed to Tailwind CSS' `canonicalizeCandidates` and are off by default.
+
+### `rem`
+
+Without it, the compiler cannot relate `px` to the `rem` based theme, so `px` arbitrary values are never reported. Use the root font size of your project, `16` is also the default of the Tailwind CSS IntelliSense extension.
+
+```js
+"tailwindcss/enforces-canonical-classname": ["warn", { rem: 16 }]
+```
+
+```html
+<!-- Reported with `{ rem: 16 }` -->
+<div class="gap-[6px] p-[1px]">Demo</div>
+<!-- Fixed -->
+<div class="gap-1.5 p-px">Demo</div>
+```
+
+### `collapse`
+
+Merges several classnames into a shorthand. It is reported once per class list, and the fix puts the shorthand in place of the first merged classname.
+
+```html
+<!-- Reported with `{ collapse: true }` -->
+<div class="flex w-4 p-2 h-4">Demo</div>
+<!-- Fixed -->
+<div class="flex size-4 p-2">Demo</div>
+```
+
+### `logicalToPhysical`
+
+Lets `collapse` treat physical utilities as their logical equivalent, so `pl-4 pr-4` collapses into `px-4`. It is meant to be used together with `collapse`.
+
+This rule also uses the general [settings](../../README.md#settings).
