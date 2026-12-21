@@ -20,6 +20,7 @@ type WorkerOperation =
   | "get-class-properties"
   | "candidates-to-css"
   | "canonicalize-candidates"
+  | "collapse-candidates"
   | "flatten-nesting"
   | "load-theme";
 
@@ -27,7 +28,17 @@ type TailwindWorker = (
   operation: WorkerOperation,
   cssConfigPath?: string,
   values?: Array<string> | Array<Array<string>>,
+  canonicalizeOptions?: CanonicalizeOptions,
 ) => unknown;
+
+/**
+ * Mirrors the `CanonicalizeOptions` accepted by Tailwind CSS' `canonicalizeCandidates`.
+ */
+export type CanonicalizeOptions = {
+  rem?: number;
+  collapse?: boolean;
+  logicalToPhysical?: boolean;
+};
 
 const tailwindWorkerRaw = createSyncFn<TailwindWorker>(
   require.resolve("./worker/tailwind-api.mjs"),
@@ -40,6 +51,7 @@ const validClassNameCache = new Map<string, boolean>();
 const classPropertiesCache = new Map<string, Set<string> | undefined>();
 const candidatesToCssCache = new Map<string, string | null>();
 const canonicalCandidateCache = new Map<string, string>();
+const collapsedCandidatesCache = new Map<string, Array<string>>();
 const flattenNestingCache = new Map<string, Array<string>>();
 let cacheCreationTime = Date.now();
 
@@ -53,6 +65,7 @@ const getCacheSize = () =>
   validClassNameCache.size +
   classPropertiesCache.size +
   candidatesToCssCache.size +
+  collapsedCandidatesCache.size +
   flattenNestingCache.size;
 
 const ensureCacheLimits = (settings?: PluginSettings) => {
@@ -257,9 +270,12 @@ export const canonicalizeCandidatesWorker = (
   cssConfigPath: string,
   contextFilename: string,
   classNames: Array<string>,
+  canonicalizeOptions?: CanonicalizeOptions,
 ): Array<string> => {
   const absolutePath = convertToAbsolutePath(cssConfigPath, contextFilename);
-  const cacheKeyOf = (className: string) => `[${absolutePath}]${className}`;
+  const optionsKey = JSON.stringify(canonicalizeOptions ?? {});
+  const cacheKeyOf = (className: string) =>
+    `[${absolutePath}]${optionsKey}${className}`;
 
   const missing = [
     ...new Set(
@@ -274,6 +290,7 @@ export const canonicalizeCandidatesWorker = (
       "canonicalize-candidates",
       absolutePath,
       missing,
+      canonicalizeOptions,
     ) as Array<Array<string>>;
     for (const [index, className] of missing.entries()) {
       canonicalCandidateCache.set(
@@ -286,6 +303,34 @@ export const canonicalizeCandidatesWorker = (
   return classNames.map(
     (className) => canonicalCandidateCache.get(cacheKeyOf(className))!,
   );
+};
+
+/**
+ * Collapsing merges several classnames into one (`w-4 h-4` → `size-4`), so the result
+ * depends on the whole list and cannot be cached per classname.
+ */
+export const collapseCandidatesWorker = (
+  cssConfigPath: string,
+  contextFilename: string,
+  classNames: Array<string>,
+  canonicalizeOptions?: CanonicalizeOptions,
+): Array<string> => {
+  const absolutePath = convertToAbsolutePath(cssConfigPath, contextFilename);
+  const cacheKey = getCacheKey(
+    absolutePath,
+    JSON.stringify([canonicalizeOptions ?? {}, classNames]),
+  );
+  const cached = collapsedCandidatesCache.get(cacheKey);
+  if (cached) return cached;
+
+  const [result] = tailwindWorkerRaw(
+    "collapse-candidates",
+    absolutePath,
+    [classNames],
+    canonicalizeOptions,
+  ) as Array<Array<string>>;
+  collapsedCandidatesCache.set(cacheKey, result);
+  return result;
 };
 
 export const flattenNestingWorker = (
@@ -310,6 +355,7 @@ export const clearWorkerCaches = (): void => {
   classPropertiesCache.clear();
   candidatesToCssCache.clear();
   canonicalCandidateCache.clear();
+  collapsedCandidatesCache.clear();
   flattenNestingCache.clear();
   tailwindWorkerRaw("clear");
   cacheCreationTime = Date.now();

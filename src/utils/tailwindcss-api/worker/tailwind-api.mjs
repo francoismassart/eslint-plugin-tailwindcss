@@ -93,12 +93,14 @@ const getProperties = async (cssRule) => {
 
 runAsWorker(
   async (
-    /** @type {"clear" | "sort-class-name-lists" | "is-valid-class-names" | "get-class-properties" | "candidates-to-css" | "canonicalize-candidates" | "flatten-nesting" | "load-theme"} */
+    /** @type {"clear" | "sort-class-name-lists" | "is-valid-class-names" | "get-class-properties" | "candidates-to-css" | "canonicalize-candidates" | "collapse-candidates" | "flatten-nesting" | "load-theme"} */
     operation,
     /** @type {string | undefined} */
     cssConfigPath,
     /** @type {Array<string> | Array<Array<string>>} */
     values = [],
+    /** @type {{ rem?: number, collapse?: boolean, logicalToPhysical?: boolean } | undefined} */
+    canonicalizeOptions,
   ) => {
     if (operation === "clear") {
       utilsByConfigPath.clear();
@@ -143,9 +145,25 @@ runAsWorker(
         }
         /** @type {Array<string>} */
         const classNames = values;
-        const canonical = context.canonicalizeCandidates(classNames);
+        const canonical = context.canonicalizeCandidates(
+          classNames,
+          canonicalizeOptions,
+        );
         return classNames.map(
           (className, index) => canonical[index] ?? className,
+        );
+      }
+      case "collapse-candidates": {
+        if (typeof context.canonicalizeCandidates !== "function") {
+          return values;
+        }
+        /** @type {Array<Array<string>>} */
+        const classNameLists = values;
+        return classNameLists.map((classNames) =>
+          context.canonicalizeCandidates(classNames, {
+            ...canonicalizeOptions,
+            collapse: true,
+          }),
         );
       }
       case "get-class-properties": {
