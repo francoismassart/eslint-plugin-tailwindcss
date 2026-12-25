@@ -245,6 +245,36 @@ describe("parseClassname", function () {
   });
 });
 
+describe("repeated group matching", function () {
+  it("keeps first-match order, anchors, and custom separators", function () {
+    const patterns = ["block|flex", "flex", "grid"];
+    for (let i = 0; i < 2; i++) {
+      assert.strictEqual(groupUtil.getGroupIndex("hover__flex", patterns, "__"), 0);
+      assert.strictEqual(groupUtil.getGroupIndex("inline-flex", patterns), -1);
+      assert.strictEqual(groupUtil.getGroupIndex("block-extra", patterns), -1);
+      assert.strictEqual(groupUtil.getGroupIndex("md:grid", patterns), 2);
+    }
+    patterns[0] = "block";
+    assert.strictEqual(groupUtil.getGroupIndex("flex", patterns), 1);
+  });
+
+  it("does not eagerly compile patterns after a match", function () {
+    const patterns = ["flex", "["];
+    assert.strictEqual(groupUtil.getGroupIndex("flex", patterns), 0);
+    assert.throws(() => groupUtil.getGroupIndex("grid", patterns), SyntaxError);
+  });
+
+  it("keeps prefixes and named captures separate across configs and calls", function () {
+    const groups = [{ type: "Demo", members: [{ members: "gap-(?<value>1|2)" }] }];
+    const a = { prefix: "a-", separator: ":" };
+    const b = { prefix: "b-", separator: "__" };
+    assert.strictEqual(groupUtil.parseClassname("md:a-gap-1", groups, a).value, "1");
+    assert.strictEqual(groupUtil.parseClassname("md__b-gap-2", groups, b).value, "2");
+    assert.strictEqual(groupUtil.parseClassname("b-gap-1", groups, a).value, "");
+    assert.strictEqual(groupUtil.parseClassname("a-gap-2", groups, a).value, "2");
+  });
+});
+
 describe("getGroupIndex", function () {
   const targetProperties = {
     Backgrounds: [
