@@ -244,6 +244,8 @@ const checkArbitraryClassnames = (
         return fixer;
       };
 
+      const isAmbiguous = matchingPresets.length > 1;
+
       context.report({
         loc: patchedLoc,
         messageId: "issue:unnecessary-arbitrary",
@@ -251,12 +253,8 @@ const checkArbitraryClassnames = (
           arbitraryClass: targetClassName,
           presetClasses: verbosePatches,
         },
-        fix:
-          matchingPresets.length === 0
-            ? undefined
-            : generateFixer(matchingPresets[0]),
-
-        suggest: matchingPresets.slice(1).map((cls) => ({
+        fix: isAmbiguous ? undefined : generateFixer(matchingPresets[0]),
+        suggest: (isAmbiguous ? matchingPresets : []).map((cls) => ({
           messageId: "fix:unnecessary-arbitrary",
           data: {
             arbitraryClass: targetClassName,
