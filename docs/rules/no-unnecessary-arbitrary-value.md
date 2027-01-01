@@ -43,8 +43,8 @@ You can see this behavior in action in this [Tailwind CSS Play demo](https://pla
 
 ### How fixes are applied:
 
-- The autofix feature will always apply the strongest available fix.
-- If multiple fixes are available, alternative options will be provided as suggestions.
+- When a single replacement is available, the autofix feature applies it.
+- When multiple replacements are available, the autofix is not applied and each candidate is provided as a suggestion.
 
 ### Why avoid unnecessary arbitrary classnames?
 

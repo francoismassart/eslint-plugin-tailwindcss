@@ -28,16 +28,19 @@ const suggest = (
       presetClasses: joinListElements(quoted),
     },
     // e.g. "No need for arbitrary 'aspect-[1/1]', use 'aspect-square' or 'aspect-one-to-one' instead"
-    suggestions: presetClasses.slice(1).map((cls, index) => {
-      return {
-        messageId: "fix:unnecessary-arbitrary",
-        data: {
-          arbitraryClass,
-          presetClass: cls,
-        },
-        output: output[index + 1],
-      };
-    }),
+    suggestions:
+      presetClasses.length > 1
+        ? presetClasses.map((cls, index) => {
+            return {
+              messageId: "fix:unnecessary-arbitrary",
+              data: {
+                arbitraryClass,
+                presetClass: cls,
+              },
+              output: output[index],
+            };
+          })
+        : [],
   };
 };
 
@@ -86,6 +89,7 @@ ruleTester.run(RULE_NAME, noUnnecessaryArbitraryValue, {
         output: [`ctl(\`w-[\${width}] aspect-retro\`)`],
       },
       {
+        // Issue #483: ambiguous candidates are suggested, not auto-fixed
         code: `ctl('aspect-[1/1]')`,
         invalidClass: "aspect-[1/1]",
         replacementClass: ["aspect-square", "aspect-one-to-one"],
@@ -227,7 +231,7 @@ ruleTester.run(RULE_NAME, noUnnecessaryArbitraryValue, {
     ].map(({ code, invalidClass, replacementClass, output }) => ({
       code: code,
       settings: { tailwindcss: withAllPresetsSettings },
-      output: output[0],
+      output: replacementClass.length > 1 ? undefined : output[0],
       errors: [suggest(invalidClass, replacementClass, output)],
     })),
 
