@@ -1,4 +1,5 @@
 import type { FlatConfig, Linter } from "@typescript-eslint/utils/ts-eslint";
+import type { ESLint, Linter as CoreLinter } from "eslint";
 
 import packageJson from "../package.json" with { type: "json" };
 import {
@@ -119,6 +120,12 @@ const sharedConfigs: FlatConfig.SharedConfigs = {
   },
 };
 
-export default plugin;
+// `@typescript-eslint/utils` types are not assignable to the ones from `eslint`,
+// which `defineConfig()` expects, so the public export uses the latter.
+export default plugin as unknown as ESLint.Plugin & {
+  meta: { name: string; version: string };
+  configs: { recommended: CoreLinter.Config };
+  rules: NonNullable<ESLint.Plugin["rules"]>;
+};
 
 export { type PluginSettings } from "./utils/parse-plugin-settings";
